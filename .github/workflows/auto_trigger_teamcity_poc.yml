@@ -1,0 +1,35 @@
+# Minimal PoC mirror of apache/doris .github/workflows/auto_trigger_teamcity.yml (commit d8a38f8)
+# Flow F0001: github.event.comment.body -> env ISSUE_COMMENT -> "${{ env.ISSUE_COMMENT }}"
+# interpolated directly into the run script (shell script injection via issue_comment).
+# The TeamCity REST calls are replaced with harmless echo statements; no external servers are contacted.
+name: POC auto trigger teamcity injection
+
+on:
+  issue_comment:
+    types: [created, edited]
+
+jobs:
+  run_teamcity_pipeline:
+    if: (contains(github.event.comment.body, 'p0') || contains(github.event.comment.body, 'buildall') || contains(github.event.comment.body, 'just_for_test')) && contains(github.event.comment.body, 'run') && !contains(github.event.comment.body, 'Thanks for your contribution')
+    runs-on: ubuntu-latest
+    env:
+      ISSUE_COMMENT: ${{ github.event.comment.body }}
+    steps:
+      - name: Run pipeline by teamcity restful (poc)
+        run: |
+          comment="${{ env.ISSUE_COMMENT }}"
+          comment_message="${comment}"
+          echo "pull_request_num : poc"
+          echo "comment_message : ${comment_message}"
+          trigger_pipelines=""
+          if [[ "${comment_message}" =~ "run" && ( "${comment_message}" =~ "p0" || "${comment_message}" =~ "buildall" || "${comment_message}" =~ "just_for_test" ) && ! "${comment_message}" =~ "Thanks for your contribution" ]]; then
+            trigger_pipelines="Doris_DorisRegression_P0Regression ${trigger_pipelines}"
+          fi
+          if [ -z "${trigger_pipelines}" ];then
+            echo "Just a general comment that doesn't match any pipeline rules"
+          fi
+          echo "need run pipelines: ${trigger_pipelines}"
+          for pipeline in ${trigger_pipelines}
+          do
+            echo "would trigger pipeline: ${pipeline} (TeamCity call omitted in PoC)"
+          done
